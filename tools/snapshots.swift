@@ -83,7 +83,7 @@ MainActor.assumeIsolated {
     Theme.registerFonts()
     let updates = AppUpdates()
     let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
-    @MainActor func model(_ t: Tools) -> AppModel { let m = AppModel(tools: t); m.folder = downloads; m.browser = .safari; return m }
+    @MainActor func model(_ t: Tools) -> AppModel { let m = AppModel(tools: t); m.folder = downloads; m.browser = .safari; m.recent = []; return m }
 
     // 1. Welcome.
     do {
@@ -152,5 +152,18 @@ MainActor.assumeIsolated {
     do {
         let t = readyTools(); t.engine = .apple
         render("8-settings", width: 560, height: 860) { SettingsView().environmentObject(t).environmentObject(updates) }
+    }
+    // 9. Recent videos, and Load again on finished downloads.
+    do {
+        let t = readyTools(); let m = model(t)
+        let now = Date()
+        m.recent = [
+            RecentVideo(link: "https://www.youtube.com/watch?v=dQx7Lb2kZa4", title: "How archives remember: oral history in Lagos | Lecture 4", site: "YouTube", start: 600, end: 632, date: now.addingTimeInterval(-300)),
+            RecentVideo(link: "https://www.instagram.com/reel/C9xAbc/", title: "Jollof, three ways", site: "Instagram", start: nil, end: nil, date: now.addingTimeInterval(-7200)),
+            RecentVideo(link: "https://www.youtube.com/watch?v=k3Lm9", title: "Afrobeat drum patterns, slowed down", site: "YouTube", start: 95, end: 140, date: now.addingTimeInterval(-90000)),
+        ]
+        render("9-recent", width: 880, height: 820) { ContentView().environmentObject(m).environmentObject(t).environmentObject(updates) }
+        m.jobs = [job(m, title: "How archives remember: oral history in Lagos | Lecture 4", mode: .audio, clip: (600, 632), state: .done, progress: 1, status: "Saved How archives remember [dQx7Lb2kZa4].mp3")]
+        render("9-recent-jobs", width: 880, height: 640) { ContentView().environmentObject(m).environmentObject(t).environmentObject(updates) }
     }
 }

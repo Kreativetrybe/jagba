@@ -10,6 +10,10 @@ final class AppModel: ObservableObject {
     @Published var loadError: String?
     @Published var loadNote: String?
     @Published var jobs: [DownloadJob] = []
+    /// The last five videos you downloaded from, newest first.
+    @Published var recent: [RecentVideo] = RecentStore.load() {
+        didSet { RecentStore.save(recent) }
+    }
 
     @Published var mode: Mode = .video
     @Published var clipMode = true
@@ -134,7 +138,30 @@ final class AppModel: ObservableObject {
     /// Queues what's set up in the main window.
     func download() {
         guard let info else { return }
-        enqueue([currentSpec(link: info.pageURL, info: info.isPlaceholder ? nil : info)])
+        let spec = currentSpec(link: info.pageURL, info: info.isPlaceholder ? nil : info)
+        remember(spec, title: info.title, site: info.isYouTube ? "YouTube" : info.site)
+        enqueue([spec])
+    }
+
+    // MARK: Recent videos
+
+    private func remember(_ spec: JobSpec, title: String, site: String) {
+        let item = RecentVideo(link: spec.link, title: title, site: site,
+                               start: spec.clip?.start, end: spec.clip?.end, date: Date())
+        recent = [item] + recent.filter { $0.link != item.link }
+    }
+
+    func clearRecent() { recent = [] }
+
+    /// Loads a link again, with the clip it was last saved with, so you can
+    /// pick another mode (say Video instead of Audio) and download again.
+    func reopen(_ url: String, clip: (start: Double, end: Double)?) async {
+        link = url
+        await load()
+        guard info != nil, let clip, duration > 0 else { return }
+        start = min(clip.start, duration)
+        end = min(clip.end, duration)
+        clipMode = end > start
     }
 
     /// Queues every link in the batch box with the current settings

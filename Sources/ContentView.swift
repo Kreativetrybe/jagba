@@ -43,6 +43,7 @@ struct ContentView: View {
                     .padding(.top, 18)
                 }
                 if let err = model.loadError { NoteBox(text: err, style: .warning).padding(.top, 18) }
+                if model.info == nil && !model.loading { RecentList().padding(.top, 30) }
                 if let info = model.info {
                     mediaCard(info)
                     if let note = model.loadNote { NoteBox(text: note, style: .info).padding(.bottom, 18) }
@@ -92,6 +93,9 @@ struct ContentView: View {
             Text("Tip: a YouTube “Share at 1:23” link starts the clip at 1:23.")
                 .font(.system(size: 12)).foregroundStyle(Theme.muted.opacity(0.8))
                 .padding(.top, 22)
+            RecentList()
+                .frame(maxWidth: 620)
+                .padding(.top, 40)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 50)
@@ -644,11 +648,13 @@ struct JobRow: View {
                     case .queued, .running:
                         Button("Cancel") { job.cancel() }
                     case .done:
+                        loadAgain
                         if !job.files.isEmpty {
                             Button("Open") { job.open() }
                             Button("Show in Finder") { job.reveal() }
                         }
                     case .failed, .cancelled:
+                        loadAgain
                         Button("Retry") { model.retry(job) }
                     }
                 }
@@ -678,6 +684,14 @@ struct JobRow: View {
                 .padding(.leading, 20).padding(.bottom, 12)
             }
         }
+    }
+
+    /// Puts this download's link (and clip) back in the window, to save it
+    /// another way.
+    private var loadAgain: some View {
+        Button("Load again") { Task { await model.reopen(job.spec.link, clip: job.spec.clip) } }
+            .disabled(model.loading)
+            .help("Load this link again, e.g. to save the video instead of the audio")
     }
 
     @ViewBuilder
